@@ -1,5 +1,8 @@
-# GitHub Actions CI/CD Workflow for NewAPI Middleware Tool
-# 构建并推送 All-in-One Docker 镜像 (Go 后端, 支持 amd64 和 arm64)
+# GitHub Actions CI/CD Workflow for NewAPI-Tool Enhanced
+# 1) 测试：Go 单测 + vet + 前端类型检查
+# 2) 构建并推送多架构（amd64 / arm64）All-in-One 镜像到 GHCR
+#
+# 产物：ghcr.io/<owner>/<repo>:latest / :vX.Y.Z / :sha-xxxxx
 
 name: Build and Push Docker Image
 
@@ -12,7 +15,6 @@ on:
       - 'frontend/**'
       - 'Dockerfile'
       - '.github/workflows/build.yml'
-      # 忽略文档和配置文件
       - '!**/*.md'
       - '!**/.gitignore'
       - '!.env.example'
@@ -23,13 +25,62 @@ on:
       - 'frontend/**'
       - 'Dockerfile'
       - '!**/*.md'
+  workflow_dispatch:
+    inputs:
+      push_image:
+        description: '构建并推送镜像（关闭则只验证构建）'
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    name: Test (Go + TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.6'
+          cache-dependency-path: backend/go.sum
+
+      - name: Go build / vet / test
+        working-directory: backend
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend type check + build
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
   build:
+    name: Build ${{ matrix.platform }}
+    needs: test
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -65,6 +116,14 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
+      - name: Decide whether to push
+        id: gate
+        run: |
+          PUSH="true"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then PUSH="false"; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.push_image }}" != "true" ]; then PUSH="false"; fi
+          echo "push=${PUSH}" >> "$GITHUB_OUTPUT"
+
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
@@ -75,17 +134,17 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=build-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=build-${{ matrix.platform }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ steps.gate.outputs.push }}
 
       - name: Export digest
-        if: github.event_name != 'pull_request'
+        if: steps.gate.outputs.push == 'true'
         run: |
           mkdir -p /tmp/digests
           digest="${{ steps.build.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
 
       - name: Upload digest
-        if: github.event_name != 'pull_request'
+        if: steps.gate.outputs.push == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: digests-${{ matrix.runner }}
@@ -94,9 +153,10 @@ jobs:
           retention-days: 1
 
   merge:
+    name: Merge manifest
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request'
     needs: build
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.push_image)
     permissions:
       contents: read
       packages: write

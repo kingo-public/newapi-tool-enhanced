@@ -41,7 +41,7 @@
 | 数据库 | 生产优先 PostgreSQL / MySQL，查询字段以导出的真实 schema 为准 |
 | 上游兼容 | 面向 [QuantumNous/new-api](https://github.com/QuantumNous/new-api) `v1.0.0-rc.52`，同时兼容旧库（结构探测 + 自动降级） |
 | 部署入口 | `install.sh` 一键部署，或 `docker-compose.yml` 手动部署 |
-| 镜像 | 上游镜像 `ghcr.io/james-6-23/new_api_tools:latest` **不含本分支改动**；二开版请用源码构建（见下文） |
+| 镜像 | `ghcr.io/kingo-public/newapi-tool-enhanced:latest`（GitHub Actions 自动构建，amd64 + arm64） |
 | 版本 | `v0.2.0`（新增模块与兼容层） |
 
 ## 二开版新增了什么
@@ -102,7 +102,7 @@
 
 ### 方式一：一键脚本（推荐）
 
-> 把 `kingo-public` 换成你自己的 GitHub 账号；脚本内的镜像地址仍指向上游，二开版请改用源码构建（见「本地开发」）。
+> 脚本会从 `ghcr.io/kingo-public/newapi-tool-enhanced` 拉取镜像（也可用 `IMAGE_REPO` / `IMAGE_TAG` 覆盖）。
 
 如果 NewAPI 已部署在 Linux 服务器上，可以使用一键脚本自动检测环境并部署：
 
@@ -116,7 +116,7 @@ bash <(curl -sSL https://raw.githubusercontent.com/kingo-public/newapi-tool-enha
 http://your-server-ip:1145
 ```
 
-> 二开版注意：`install.sh` 与 `docker-compose.yml` 中引用的镜像/脚本地址指向上游，直接执行会拉到**不含本分支改动**的版本。使用本分支请按下文「本地开发」从源码构建，或把镜像地址替换为你自己的构建产物。
+> 镜像：`ghcr.io/kingo-public/newapi-tool-enhanced:latest`，由 GitHub Actions 在每次 `main` 更新或 `v*` tag 时自动构建（多架构 manifest，amd64 / arm64）。
 
 ### 方式二：Docker Compose 手动部署
 

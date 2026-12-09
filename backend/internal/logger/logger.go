@@ -121,7 +121,16 @@ func Init(level string, logFile string) {
 			return padded
 		},
 		FormatMessage: func(i interface{}) string {
-			return fmt.Sprintf("| %s", i)
+			// zerolog 在 message 为空（Banner 的空行）时会传 nil，
+			// 直接 %s 会输出 "%!s(<nil>)"，这里显式兜底。
+			if i == nil {
+				return "|"
+			}
+			msg := fmt.Sprintf("%s", i)
+			if msg == "" {
+				return "|"
+			}
+			return "| " + msg
 		},
 		FormatFieldName: func(i interface{}) string {
 			return fmt.Sprintf("%s=", i)

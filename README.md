@@ -130,6 +130,31 @@ vim .env
 docker-compose up -d
 ```
 
+### 方式三：直接使用预构建镜像（推荐自建部署）
+
+镜像由 GitHub Actions 在每次 `main` 更新或 `v*` tag 时自动构建，多架构 manifest（`linux/amd64` + `linux/arm64`）：
+
+```bash
+docker run -d --name newapi-tools \
+  -p 1145:80 \
+  -e SQL_DSN='user:pass@tcp(127.0.0.1:3306)/new-api?charset=utf8mb4&parseTime=True' \
+  -e ADMIN_PASSWORD='change-me' \
+  -e JWT_SECRET_KEY='请替换为32位以上随机串' \
+  -e NEWAPI_BASEURL='http://127.0.0.1:3000' \
+  -v "$(pwd)/data:/app/data" \
+  ghcr.io/kingo-public/newapi-tool-enhanced:latest
+```
+
+标签策略：
+
+| 标签 | 触发 |
+|---|---|
+| `latest` | `main` 分支每次构建 |
+| `v0.2.0`、`v0.2` | 推送 `v*` tag |
+| `sha-3f25182` | 每次提交（可精确回滚） |
+
+`data/` 目录用于保存工具自有数据（GeoIP 库、风控工单 SQLite），建议挂载持久化。
+
 ### 日志分库（LOG_SQL_DSN）自动兼容
 
 部分 NewAPI fork 支持 `LOG_SQL_DSN`，把 `logs` 表整张分离到**独立日志数据库**（MySQL、PostgreSQL 或 ClickHouse）。这种部署下主库的 `logs` 表会被冻结、不再更新——本工具若只连主库，则**仪表盘流量分析、使用日志、模型监控、风控 / IP 分析全部显示为 0**（其余如用户、令牌、兑换码数据正常）。

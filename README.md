@@ -268,7 +268,7 @@ pgsql_schema_export_20260505/
 
 本项目以 **MIT License** 发布，全文见 [LICENSE](./LICENSE)。
 
-- 上游 `james-6-23/new_api_tools` 的版权声明保留在 LICENSE 中
+- 上游归属与变更声明见 [NOTICE](./NOTICE)
 - 本分支新增代码同样以 MIT 授权，可自由修改、商用、闭源分发，只需保留版权与许可声明
 - **上游 new-api 是 AGPL-3.0**：本工具不包含其源码，仅通过数据库与 HTTP 交互，因此不构成衍生作品；但如果你同时修改并对外提供 new-api 服务，那部分仍需遵守 AGPL-3.0（或向官方购买商业授权）
 

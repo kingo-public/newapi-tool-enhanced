@@ -1,0 +1,36 @@
+newapi-tool-enhanced
+====================
+
+This project is a fork of NewAPI-Tool.
+
+Upstream:
+  NewAPI-Tool
+  https://github.com/james-6-23/new_api_tools
+  Licensed under the MIT License (as declared in its README).
+
+This fork:
+  Copyright (c) 2026 kingo-public and contributors
+  Licensed under the MIT License (see LICENSE).
+
+Changes in this fork (v0.2.0):
+  - Compatibility layer for new-api v1.0.0-rc.52 schema changes
+  - Subscription center, cache cost insights, request tracing, compat matrix
+  - Risk workflow: session risk, audit risk, request anomalies, scoring, tickets
+  See RELEASE_0.2.0.md for details.
+
+Relationship to new-api
+-----------------------
+This tool is an independent sidecar process. It does NOT include, copy or
+modify the source code of new-api (https://github.com/QuantumNous/new-api).
+It only reads the new-api database and calls its HTTP API.
+
+new-api itself is licensed under AGPL-3.0 with additional terms under
+Section 7. That license governs new-api and any modified versions of it;
+it does not extend to this independent tool. If you modify new-api and make
+it available over a network, AGPL-3.0 obligations apply to your new-api
+deployment (or you need a commercial license from the new-api authors).
+
+Third-party components
+----------------------
+Go/Node dependencies keep their own licenses; see go.mod, package.json and
+the upstream new-api THIRD-PARTY-LICENSES.md for details.

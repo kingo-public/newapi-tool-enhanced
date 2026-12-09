@@ -1,3 +1,4 @@
+感谢 Linux Do社区！
 <p align="center">
   <img src="./docs/images/banner.svg" alt="newapi-tool banner" width="100%" />
 </p>

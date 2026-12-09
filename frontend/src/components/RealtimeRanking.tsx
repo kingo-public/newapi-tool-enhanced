@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from './Toast'
-import { RefreshCw, ShieldBan, ShieldCheck, Loader2, Activity, AlertTriangle, Clock, Globe, ChevronDown, Ban, Eye, EyeOff, Settings, Check, X, Search, Timer, Filter, Cpu, Tag } from 'lucide-react'
+import { RefreshCw, ShieldBan, ShieldCheck, Loader2, Activity, AlertTriangle, Clock, Globe, ChevronDown, Ban, Eye, EyeOff, Settings, Check, X, Search, Timer, Filter, Cpu, Tag, MonitorSmartphone, ScrollText, Radar, Gauge, ClipboardList } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from './ui/dialog'
@@ -11,6 +11,11 @@ import { Select } from './ui/select'
 import { Input } from './ui/input'
 import { cn, isCloudflareIp } from '../lib/utils'
 import { UserAnalysisDialog, BAN_REASONS, UNBAN_REASONS, RISK_FLAG_LABELS } from './UserAnalysisDialog'
+import { RiskSessions } from './RiskSessions'
+import { RiskAudit } from './RiskAudit'
+import { RiskAnomalies } from './RiskAnomalies'
+import { RiskScore } from './RiskScore'
+import { RiskWorkflow } from './RiskWorkflow'
 
 type WindowKey = '1h' | '3h' | '6h' | '12h' | '24h' | '3d' | '7d'
 type SortKey = 'requests' | 'quota' | 'failure_rate'
@@ -191,7 +196,9 @@ interface MultiIPUserItem {
 }
 
 // URL 路径映射 (History API)
-const VIEW_PATH_MAP: Record<string, 'leaderboards' | 'banned_list' | 'ip_monitoring' | 'audit_logs' | 'ai_ban'> = {
+type RiskView = 'leaderboards' | 'banned_list' | 'ip_monitoring' | 'audit_logs' | 'ai_ban' | 'session_risk' | 'audit_risk' | 'anomalies' | 'risk_score' | 'risk_workflow'
+
+const VIEW_PATH_MAP: Record<string, RiskView> = {
   '': 'leaderboards',
   'leaderboards': 'leaderboards',
   'ip': 'ip_monitoring',
@@ -202,6 +209,15 @@ const VIEW_PATH_MAP: Record<string, 'leaderboards' | 'banned_list' | 'ip_monitor
   'audit_logs': 'audit_logs',
   'ai': 'ai_ban',
   'ai_ban': 'ai_ban',
+  'sessions': 'session_risk',
+  'session_risk': 'session_risk',
+  'ops': 'audit_risk',
+  'audit_risk': 'audit_risk',
+  'anomalies': 'anomalies',
+  'score': 'risk_score',
+  'risk_score': 'risk_score',
+  'workflow': 'risk_workflow',
+  'risk_workflow': 'risk_workflow',
 }
 
 const PATH_VIEW_MAP: Record<string, string> = {
@@ -210,9 +226,14 @@ const PATH_VIEW_MAP: Record<string, string> = {
   'banned_list': 'banned',
   'audit_logs': 'audit',
   'ai_ban': 'ai',
+  'session_risk': 'sessions',
+  'audit_risk': 'ops',
+  'anomalies': 'anomalies',
+  'risk_score': 'score',
+  'risk_workflow': 'workflow',
 }
 
-function getInitialView(): 'leaderboards' | 'banned_list' | 'ip_monitoring' | 'audit_logs' | 'ai_ban' {
+function getInitialView(): RiskView {
   const pathname = window.location.pathname
   // 匹配 /risk, /risk/, /risk/audit 等格式
   const match = pathname.match(/\/risk(?:\/(\w+))?/)
@@ -242,7 +263,7 @@ export function RealtimeRanking() {
   const extendedWindows = useMemo<WindowKey[]>(() => ['24h', '3d', '7d'], [])
   const [selectedWindow, setSelectedWindow] = useState<WindowKey>('24h')
 
-  const [view, setView] = useState<'leaderboards' | 'banned_list' | 'ip_monitoring' | 'audit_logs' | 'ai_ban'>(getInitialView)
+  const [view, setView] = useState<RiskView>(getInitialView)
 
   // Tab 配置
   const riskTabs = useMemo(() => [
@@ -251,6 +272,11 @@ export function RealtimeRanking() {
     { id: 'banned_list' as const, label: '封禁列表', icon: ShieldBan },
     { id: 'audit_logs' as const, label: '审计日志', icon: Clock },
     { id: 'ai_ban' as const, label: 'AI 封禁', icon: AlertTriangle },
+    { id: 'session_risk' as const, label: '会话风控', icon: MonitorSmartphone },
+    { id: 'audit_risk' as const, label: '操作审计', icon: ScrollText },
+    { id: 'anomalies' as const, label: '异常检测', icon: Radar },
+    { id: 'risk_score' as const, label: '风险评分', icon: Gauge },
+    { id: 'risk_workflow' as const, label: '处置工单', icon: ClipboardList },
   ], [])
 
   // 滑动指示器状态
@@ -1534,7 +1560,12 @@ export function RealtimeRanking() {
               <div className="w-2 h-2 rounded-full bg-green-500 mr-2" />
               {view === 'leaderboards' ? '实时流量监控' :
                 view === 'ip_monitoring' ? 'IP 实时监控' :
-                  view === 'banned_list' ? '策略生效中' : '系统运行中'}
+                  view === 'banned_list' ? '策略生效中' :
+                    view === 'session_risk' ? '会话安全' :
+                      view === 'audit_risk' ? '操作合规' :
+                        view === 'anomalies' ? '异常感知' :
+                        view === 'risk_score' ? '综合评分' :
+                          view === 'risk_workflow' ? '工单处置' : '系统运行中'}
             </Badge>
           </div>
           <p className="text-muted-foreground mt-1">
@@ -2991,6 +3022,16 @@ export function RealtimeRanking() {
       )}
 
       {/* AI 自动封禁 */}
+      {view === 'session_risk' && <RiskSessions />}
+
+      {view === 'audit_risk' && <RiskAudit />}
+
+      {view === 'anomalies' && <RiskAnomalies />}
+
+      {view === 'risk_score' && <RiskScore />}
+
+      {view === 'risk_workflow' && <RiskWorkflow />}
+
       {view === 'ai_ban' && (
         <div className="mt-4 space-y-6">
           {/* 顶栏状态卡片 */}

@@ -17,9 +17,12 @@ const AbuseBroadcast = lazy(() => import('./components/AbuseBroadcast').then(m =
 const ChannelMonitor = lazy(() => import('./components/ChannelMonitor').then(m => ({ default: m.ChannelMonitor })))
 const CheckinAnalytics = lazy(() => import('./components/CheckinAnalytics').then(m => ({ default: m.CheckinAnalytics })))
 const TaskLogs = lazy(() => import('./components/TaskLogs').then(m => ({ default: m.TaskLogs })))
+const Subscriptions = lazy(() => import('./components/Subscriptions').then(m => ({ default: m.Subscriptions })))
+const CacheInsights = lazy(() => import('./components/CacheInsights').then(m => ({ default: m.CacheInsights })))
+const SystemCompat = lazy(() => import('./components/SystemCompat').then(m => ({ default: m.SystemCompat })))
 
 // Valid tabs
-const validTabs: TabType[] = ['dashboard', 'topups', 'risk', 'abuse-broadcast', 'ip-analysis', 'analytics', 'model-status', 'users', 'tokens', 'auto-group', 'redemptions', 'channels', 'checkins', 'task-logs']
+const validTabs: TabType[] = ['dashboard', 'topups', 'risk', 'abuse-broadcast', 'ip-analysis', 'analytics', 'model-status', 'users', 'tokens', 'auto-group', 'redemptions', 'channels', 'checkins', 'task-logs', 'subscriptions', 'cache-insights', 'system']
 
 // 旧路径迁移：generator / history 现合并到 redemptions 内部 tab
 const legacyRedirects: Record<string, string> = {
@@ -185,6 +188,12 @@ function App() {
         return <CheckinAnalytics />
       case 'task-logs':
         return <TaskLogs />
+      case 'subscriptions':
+        return <Subscriptions />
+      case 'cache-insights':
+        return <CacheInsights />
+      case 'system':
+        return <SystemCompat />
       default:
         return <Dashboard />
     }

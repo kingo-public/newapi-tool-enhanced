@@ -613,3 +613,61 @@ WebAuthn/Passkey 认证凭证
 **文档生成时间**: 2026-05-08
 **数据库版本**: MySQL 8.2
 **NewAPI 位置**: /root/zhic
+
+---
+
+## 附：v1.0.0-rc.52 结构变更（2026-12 校对）
+
+> 对照上游 `QuantumNous/new-api` tag `v1.0.0-rc.52`（`model/*.go` 的 AutoMigrate 清单与 struct tag）。
+> 本工具通过 `internal/compat` 做运行时探测，下列变化均无需人工改 SQL。
+
+### 新增表（12 张）
+
+| 表 | 用途 | 关键列 |
+|---|---|---|
+| `audit_logs` | 操作审计 | `event_id`, `user_id`, `category`, `action`, `auth_method`, `route`, `status`, `success`, `request_id`, `other` |
+| `system_tasks` | 系统任务队列 | `task_id`, `type`, `status`, `active_key`, `payload`, `state`, `result`, `error`, `locked_by` |
+| `system_task_locks` | 任务锁 | `name`, `owner`, `expires_at` |
+| `system_instances` | 节点心跳 | `node_name`, `info`, `started_at`, `last_seen_at` |
+| `perf_metrics` | 性能指标 | `metric`, `value`, `created_at` |
+| `task_plugins` | 任务插件 | `name`, `enabled`, `config` |
+| `user_sessions` | 登录会话 | `sid`, `user_id`, `status`, `login_method`, `ip`, `user_agent`, `expires_at`, `revoked_at` |
+| `user_access_tokens` | 面板访问令牌（取代 `users.access_token`） | `user_id`, `token`, `expires_at` |
+| `auth_flows` | 认证流程 | `id`, `state`, `provider`, `payload` |
+| `external_identity_claims` | 外部身份声明 | `provider`, `subject`, `user_id` |
+| `login_encryption_keys` | 登录加密密钥 | `id`, `public_key`, `expires_at` |
+| `casbin_rule` / `authz_roles` | RBAC 权限 | `ptype`, `v0`, `v1`；`name`, `permissions` |
+
+### 新增列
+
+| 表 | 新增列 | 说明 |
+|---|---|---|
+| `logs` | `upstream_request_id` | 上游（供应商）请求 ID，与 `request_id` 一起用于追踪 |
+| `quota_data` | `channel_id`, `token_id`, `node_name`, `use_group`, `cache_read_tokens`, `cache_creation_tokens` | 用量多维下钻与缓存命中统计 |
+| `tokens` | `allow_user_quota_query`, `auto_groups` | 令牌额度查询开关、自动分组快照 |
+| `users` | `auth_version` | 会话/令牌版本号，用于强制下线 |
+| `subscription_plans` | `allow_balance_pay`, `allow_wallet_overflow`, `downgrade_group`, `waffo_pancake_product_id` | 余额支付、订阅额度耗尽后回退钱包、到期降级分组、Waffo 商品 |
+| `user_subscriptions` | `downgrade_group`, `allow_wallet_overflow` | 套餐快照 |
+| `subscription_orders` | `payment_provider` | 支付渠道（与 `payment_method` 区分） |
+| `top_ups` | `payment_provider` | 同上 |
+| `channels` | `settings`, `status_code_mapping`, `header_override`, `param_override`, `channel_info` | 渠道级 JSON 配置 |
+| `models` | `vendor_id`, `name_rule`, `sync_official`, `endpoints`, `tags` | 模型元数据与供应商关联 |
+
+### 列类型与语义变更（重点）
+
+1. **`logs.channel_name` 不再落库**：`Log.ChannelName` 标记为 `gorm:"->"`（只读虚拟字段），AutoMigrate 不创建该列。
+   任何 `SELECT ... channel_name FROM logs` 在新库都会报 `no such column`，必须改为按 `channel_id` 关联 `channels.name`。
+2. **`users` 额度列强制 64 位**：`quota` / `used_quota` / `aff_quota` / `aff_history` 必须是 `bigint`（PG `int8`），
+   否则 new-api 启动时 `ensureUserQuotaColumns` 直接失败（可用 `SKIP_64BIT_QUOTA_SCHEMA_CHECK` 临时跳过）。
+3. **`users.access_token` 废弃**：新令牌写入 `user_access_tokens`，旧列仅作过渡期兼容。
+4. **`passkey_credentials.aa_guid` 改名为 `aaguid`**；`custom_oauth_providers` 列集重排（`slug`、`well_known`、`auth_style` 等）。
+5. **`options` 主键迁移**：`migrateOptionPrimaryKey` 会把 `key` 收敛为主键，读写时注意 `key` 是保留字（需引号）。
+
+### 时间字段
+
+`logs` / `quota_data` / `top_ups` / `subscription_*` / `audit_logs` / `system_tasks` 的时间列均为
+`bigint` Unix 秒（`created_at`、`create_time`、`updated_at`），按天分桶可用 `ts - ts % 86400`（MySQL/PG 通用）。
+
+---
+
+**文档补充时间**: 2026-12-08（对照 new-api v1.0.0-rc.52）

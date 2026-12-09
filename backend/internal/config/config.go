@@ -196,6 +196,12 @@ func buildRedisConnString() string {
 	return fmt.Sprintf("redis://%s:%s/0", host, port)
 }
 
+// TryGet returns the global config, or nil when Load has not been called.
+// 用于可选依赖配置的服务（例如上游版本探测），避免在测试/子命令中 panic。
+func TryGet() *Config {
+	return cfg
+}
+
 // Get returns the global config, panics if not loaded
 func Get() *Config {
 	if cfg == nil {

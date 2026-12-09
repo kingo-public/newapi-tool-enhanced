@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/new-api-tools/backend/internal/database"
 	"github.com/new-api-tools/backend/internal/models"
+	"github.com/new-api-tools/backend/internal/service"
 )
 
 // RegisterHealthRoutes registers health check endpoints
@@ -19,7 +20,7 @@ func RegisterHealthRoutes(r *gin.Engine) {
 func HealthCheck(c *gin.Context) {
 	c.JSON(http.StatusOK, models.HealthResponse{
 		Status:  "healthy",
-		Version: "0.1.0",
+		Version: service.ToolVersion,
 	})
 }
 

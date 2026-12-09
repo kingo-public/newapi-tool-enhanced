@@ -14,7 +14,14 @@
   <img alt="Port" src="https://img.shields.io/badge/Port-1145-0EA5E9?style=for-the-badge" />
 </p>
 
-# NewAPI-Tool | NewAPI 增强管理中间件
+# NewAPI-Tool Enhanced | NewAPI 增强管理中间件（二开版）
+
+> **本项目是 [james-6-23/new_api_tools](https://github.com/james-6-23/new_api_tools) 的 MIT 二开分支**，面向 new-api `v1.0.0-rc.52` 补齐了兼容层，并新增订阅中心、缓存成本洞察、请求追踪、版本兼容矩阵，以及「会话风控 / 操作审计 / 请求异常 / 风险评分 / 处置工单」组成的风控闭环。
+>
+> - 上游基线：`james-6-23/new_api_tools`（README 声明 MIT）
+> - 本分支版本：`v0.2.0`，变更明细见 [RELEASE_0.2.0.md](./RELEASE_0.2.0.md)
+> - 许可：MIT（见 [LICENSE](./LICENSE)），保留上游版权声明
+> - 与上游 new-api 的关系：本工具是**独立旁路进程**，不包含也不修改 new-api 源码；new-api 自身为 AGPL-3.0，其义务不受本项目 MIT 影响
 
 **NewAPI-Tool** 是面向 [QuantumNous/new-api](https://github.com/QuantumNous/new-api) 的增强管理中间件。它以旁路方式连接 NewAPI 数据库和缓存服务，把仪表盘、充值审计、兑换码管理、风控分析、模型监控和运维配置集中到一个独立管理后台中。
 
@@ -25,14 +32,41 @@
 | 项目 | 说明 |
 |---|---|
 | 项目定位 | NewAPI 的增强管理层，用于可视化、审计、风控和后台运维 |
+| 本项目 | 二开版（Enhanced），基于 [james-6-23/new_api_tools](https://github.com/james-6-23/new_api_tools) |
 | 上游项目 | [QuantumNous/new-api](https://github.com/QuantumNous/new-api) |
 | 运行方式 | 独立容器 / 独立进程，连接 NewAPI 现有数据库 |
 | 默认端口 | `1145` |
 | 后端栈 | Go `1.25.6`、Gin `1.11`、sqlx、Redis、SQLite 辅助缓存 |
 | 前端栈 | React `19`、Vite `8`、TypeScript、Tailwind CSS、ECharts |
 | 数据库 | 生产优先 PostgreSQL / MySQL，查询字段以导出的真实 schema 为准 |
+| 上游兼容 | 面向 [QuantumNous/new-api](https://github.com/QuantumNous/new-api) `v1.0.0-rc.52`，同时兼容旧库（结构探测 + 自动降级） |
 | 部署入口 | `install.sh` 一键部署，或 `docker-compose.yml` 手动部署 |
-| 镜像 | `ghcr.io/james-6-23/new_api_tools:latest` |
+| 镜像 | 上游镜像 `ghcr.io/james-6-23/new_api_tools:latest` **不含本分支改动**；二开版请用源码构建（见下文） |
+| 版本 | `v0.2.0`（新增模块与兼容层） |
+
+## 二开版新增了什么
+
+相对上游 `new_api_tools`，本分支的改动集中在两块：
+
+**A. new-api v1.0.0-rc.52 兼容层**
+
+- `logs.channel_name` 在 rc.5x 变为只读虚拟字段、新库不再有该列：改为列探测 + 从 `channels` 回填，修复风险中心/请求追踪在新库上的 `no such column`
+- MySQL `information_schema` 大写列名、PostgreSQL `boolean` 列 `COALESCE`、`CAST(... AS CHAR)` 截断、DECIMAL 金额解析等跨库问题逐项修正
+- `users` 额度列 32/64 位检查，`quota_data` 缓存列、`logs.request_id`、`tokens` 新列全部按存在性降级
+- 新增「兼容状态」页：上游 `/api/status` 版本 + 19 项能力矩阵 + 升级建议
+
+**B. 新增业务模块**
+
+| 模块 | 说明 |
+|---|---|
+| 订阅中心 | 套餐 / 用户订阅 / 订单，MRR、ARR、额度使用率、支付渠道分布、收入趋势 |
+| 缓存成本洞察 | 基于 `cache_read_tokens` / `cache_creation_tokens` 的命中率与多维下钻，按 `ModelRatio` / `CacheRatio` 估算节省 |
+| 请求追踪 | 按 `request_id` / `upstream_request_id` 还原重试链，补齐用户、令牌、渠道上下文 |
+| 会话风控 | 多端登录、共享登录 IP、撤销原因、僵尸会话、强制下线用户 |
+| 操作审计 | 登录失败排行、高失败率操作者、敏感操作、访问令牌事件（读日志库 `audit_logs`） |
+| 请求异常 | 重试风暴、渠道失败率、缓存只写不读 |
+| 风险评分 | 11 条确定性规则聚合成 0-100 分与等级，每条命中带证据，支持 CSV 导出 |
+| 处置工单 | 阈值持久化 + 定时扫描自动开单 + 冷却去重 + 确认/处置/忽略，数据落在工具自己的 SQLite |
 
 ## 能力速览
 
@@ -42,10 +76,19 @@
 | 充值审计 | 查询全量充值记录，按状态、渠道、时间和用户维度筛选，提供财务汇总、支付分布、漏斗和异常分析。 |
 | 兑换码管理 | 批量生成兑换码，支持固定/随机额度、前缀、过期时间、高级筛选、复制和批量删除。 |
 | 风控中心 | 查看高频请求、额度消耗、关联账号、同 IP 注册、Token 轮换、封禁记录和用户风险画像。 |
+| 会话风控 | 读取 `user_sessions`：多端登录、单账号多 IP、共享登录 IP、撤销原因、7 天未活跃的僵尸会话，以及 `users.auth_version` 反映的强制下线用户。 |
+| 操作审计 | 读取日志库 `audit_logs`：按分类/动作/用户/IP 检索，登录失败排行、高失败率操作者、敏感操作（`operation` / `security`）与访问令牌事件。 |
+| 请求异常 | 用 `logs.request_id` 聚合重试风暴（同一请求多次上游调用）、渠道失败率排行，以及 `quota_data` 中「只写不读」的缓存浪费。 |
+| 风险评分 | 11 条确定性规则（多 IP / IP 爆发 / 共享 IP / 令牌轮换 / 高失败率 / 重试风暴 / 额度突增 / 夜间集中 / 新号高消耗 / 登录失败 / 缓存只写不读）聚合成 0-100 分与高危/中危/低危等级，每条命中都带证据，支持筛选与 CSV 导出。 |
+| 处置工单 | 阈值可持久化（12 项），定时扫描把达标用户自动开单，同一用户按冷却期去重；支持确认/处置/忽略、备注与处理人，统计待处理量与处置率。数据落在工具自己的 SQLite（`DATA_DIR/risk-workflow.db`），不写 new-api 表。 |
 | 联合违规广播 | 接入独立 `newapi-tool-AbuseHub`，同步外部通报，本地匹配 email / OAuth / LinuxDo / IP 等身份线索，由管理员人工复核。 |
 | IP 与日志分析 | 对大表 `logs` 做缓存化统计，提供 IP 分布、共享 IP、用户请求排行、模型使用和同步状态。 |
 | 模型监控 | 配置模型状态看板、时间窗口、展示主题、刷新间隔、分组和可公开嵌入的模型状态页。 |
 | 用户与令牌运维 | 用户列表、封禁/解封、软删除清理、令牌统计、分组预览和自动分组任务。 |
+| 订阅中心 | 读取 `subscription_plans` / `user_subscriptions` / `subscription_orders`，提供 MRR/ARR 折算、套餐能力（余额支付、额度溢出、升降级分组）、订阅到期与额度使用率、订单与支付渠道分布。 |
+| 缓存成本洞察 | 基于 `quota_data` 的 `cache_read_tokens` / `cache_creation_tokens`，按模型、渠道、分组、节点、用户下钻缓存命中率，并按 `ModelRatio` / `CacheRatio` 估算节省额度。 |
+| 请求追踪 | 用 `logs.request_id` / `upstream_request_id` 还原单请求全链路（含重试链），补齐用户、令牌、渠道上下文并解析 `other` JSON。 |
+| 兼容状态 | 探测上游 `/api/status` 版本、本库表/列能力矩阵、`users` 额度列位宽（32/64 位），输出可执行的升级建议。 |
 
 ## 架构边界
 
@@ -59,10 +102,12 @@
 
 ### 方式一：一键脚本（推荐）
 
+> 把 `YOUR_GH_USER` 换成你自己的 GitHub 账号；脚本内的镜像地址仍指向上游，二开版请改用源码构建（见「本地开发」）。
+
 如果 NewAPI 已部署在 Linux 服务器上，可以使用一键脚本自动检测环境并部署：
 
 ```bash
-bash <(curl -sSL https://raw.githubusercontent.com/james-6-23/new_api_tools/main/install.sh)
+bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/install.sh)
 ```
 
 脚本会自动定位 NewAPI 安装目录、读取数据库配置、生成必要密钥、设置管理员密码、配置 Docker 网络并启动服务。部署完成后访问：
@@ -71,12 +116,14 @@ bash <(curl -sSL https://raw.githubusercontent.com/james-6-23/new_api_tools/main
 http://your-server-ip:1145
 ```
 
+> 二开版注意：`install.sh` 与 `docker-compose.yml` 中引用的镜像/脚本地址指向上游，直接执行会拉到**不含本分支改动**的版本。使用本分支请按下文「本地开发」从源码构建，或把镜像地址替换为你自己的构建产物。
+
 ### 方式二：Docker Compose 手动部署
 
 适用于熟悉 Docker 的用户或非标准环境：
 
 ```bash
-git clone https://github.com/james-6-23/new_api_tools.git
+git clone https://github.com/YOUR_GH_USER/newapi-tool-enhanced.git
 cd new_api_tools
 cp .env.example .env
 vim .env
@@ -91,13 +138,13 @@ docker-compose up -d
 
 ```bash
 # 一键脚本已涵盖日志库；重新运行即可让已部署实例补上日志库连接
-bash <(curl -sSL https://raw.githubusercontent.com/james-6-23/new_api_tools/main/install.sh)
+bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/install.sh)
 ```
 
 > 单独修复 / 不想整体重部署时，也可只跑日志库脚本：
 > ```bash
-> bash <(curl -sSL https://raw.githubusercontent.com/james-6-23/new_api_tools/main/setup-log-db.sh)         # 检测并配置
-> bash <(curl -sSL https://raw.githubusercontent.com/james-6-23/new_api_tools/main/setup-log-db.sh) --print # 仅预览，不改动
+> bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/setup-log-db.sh)         # 检测并配置
+> bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/setup-log-db.sh) --print # 仅预览，不改动
 > ```
 > 即使日志库一时连不上，后端也只会**降级为读主库**（日志暂时为空），不会崩溃。
 
@@ -173,10 +220,35 @@ npm run dev
 | 充值 | `GET /api/top-ups`、`GET /api/top-ups/analytics/*` |
 | 兑换码 | `GET /api/redemptions`、`POST /api/redemptions/generate` |
 | 风控 | `GET /api/risk/*`、`GET /api/ip/*`、`POST /api/ai-ban/*` |
+| 会话风控 | `GET /api/risk/sessions/overview`、`/list`、`/anomalies` |
+| 操作审计 | `GET /api/risk/audit/overview`、`/list`、`/security-events` |
+| 请求异常 | `GET /api/risk/anomalies/retry-storms`、`/channel-failures`、`/cache-anomalies` |
+| 风险评分 | `GET /api/risk/score/users`、`/user/:id`、`/rules`、`/export` |
+| 处置工单 | `GET/POST /api/risk/workflow/config`、`POST /api/risk/workflow/scan`、`GET /api/risk/workflow/tickets`、`POST /api/risk/workflow/tickets/:id`、`GET /api/risk/workflow/stats` |
 | 联合广播 | `GET /api/abuse-broadcast/*`、`POST /api/abuse-broadcast/*` |
 | 模型状态 | `GET /api/model-status/*`、`GET /api/embed/model-status/*` |
 | 用户与令牌 | `GET /api/users`、`GET /api/tokens`、`GET /api/auto-group/*` |
-| 存储与系统 | `GET /api/storage/*`、`GET /api/system/*` |
+| 存储与系统 | `GET /api/storage/*`、`GET /api/system/*`、`GET /api/system/compat`、`POST /api/system/compat/refresh` |
+| 订阅中心 | `GET /api/subscriptions/overview`、`/plans`、`/list`、`/orders`、`/revenue-trend` |
+| 缓存洞察 | `GET /api/cache-insights/overview`、`/breakdown`、`/trend` |
+| 请求追踪 | `GET /api/request-trace/search`、`GET /api/request-trace/recent` |
+
+## 上游版本兼容（new-api v1.0.0-rc.5x）
+
+new-api 在 v1.0.0 系列里持续新增表与列，本工具通过**运行时结构探测**适配，不需要人工改 SQL：
+
+| 变化 | 工具处理 |
+|---|---|
+| `logs.channel_name` 变为只读虚拟字段（`gorm:"->"`），新库不再有该列 | 先探测列是否存在；缺失时退回空串，再从主库 `channels` 表按 `channel_id` 回填名称（风险中心、请求追踪均已覆盖） |
+| `logs.request_id` / `upstream_request_id` 新增 | 请求追踪按列存在性启用；老日志库返回 `supported=false` 并说明原因 |
+| `quota_data` 新增 `cache_read_tokens`、`cache_creation_tokens`、`channel_id`、`token_id`、`node_name`、`use_group` | 缓存洞察据此做命中率与多维下钻；缺列时整体降级而不是报错 |
+| `users` 额度列要求 64 位（`bigint`） | 兼容状态页检查 `quota` / `used_quota` / `aff_quota` / `aff_history` 的 `data_type`，32 位时给出迁移建议 |
+| 新增 `audit_logs`、`system_tasks`、`system_instances`、`user_sessions`、`perf_metrics`、`task_plugins`、`user_access_tokens` 等表 | 能力矩阵逐项标注 `full` / `partial` / `missing`，缺表只影响对应模块 |
+| `audit_logs` 与 `logs` 同属 `LOG_DB`（日志库） | 操作审计走 `database.GetLog()`，支持 `LOG_SQL_DSN` 独立部署；缺表时页面显示原因而不是 500 |
+| `user_sessions.status` 取值 `active` / `revoking` / `revoked` | 会话风控按状态归一化统计，`revoked_reason` 直接聚合展示 |
+| `subscription_plans` 新增 `allow_balance_pay`、`allow_wallet_overflow`、`downgrade_group`、`waffo_pancake_product_id` | 订阅中心按列存在性渲染，老库自动隐藏新增字段 |
+
+检查入口：管理后台「兼容状态」页，或 `GET /api/system/compat?refresh=true`。该接口会同时返回上游版本（读取 `NEWAPI_BASEURL/api/status`）、表数量、能力矩阵与升级建议。
 
 ## 数据来源说明
 
@@ -194,8 +266,14 @@ pgsql_schema_export_20260505/
 
 ## License
 
-MIT License
+本项目以 **MIT License** 发布，全文见 [LICENSE](./LICENSE)。
 
-## Star History
+- 上游 `james-6-23/new_api_tools` 的版权声明保留在 LICENSE 中
+- 本分支新增代码同样以 MIT 授权，可自由修改、商用、闭源分发，只需保留版权与许可声明
+- **上游 new-api 是 AGPL-3.0**：本工具不包含其源码，仅通过数据库与 HTTP 交互，因此不构成衍生作品；但如果你同时修改并对外提供 new-api 服务，那部分仍需遵守 AGPL-3.0（或向官方购买商业授权）
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=james-6-23/new_api_tools&type=Date)](https://star-history.dera.page/#james-6-23/new_api_tools&Date)
+## 致谢
+
+- [QuantumNous/new-api](https://github.com/QuantumNous/new-api)：被管理的上游项目
+- [james-6-23/new_api_tools](https://github.com/james-6-23/new_api_tools)：本分支的上游基线
+- [songquanpeng/one-api](https://github.com/songquanpeng/one-api)：new-api 的上游

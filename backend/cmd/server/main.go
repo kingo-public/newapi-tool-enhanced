@@ -116,6 +116,20 @@ func main() {
 		handler.RegisterAIAutoBanRoutes(api)
 		handler.RegisterAutoGroupRoutes(api)
 		handler.RegisterLinuxDoRoutes(api)
+
+		// Phase 4: new-api v1.0.0 能力适配
+		// 订阅体系、缓存成本洞察、请求追踪、版本与结构兼容矩阵
+		handler.RegisterSubscriptionRoutes(api)
+		handler.RegisterCacheInsightsRoutes(api)
+		handler.RegisterRequestTraceRoutes(api)
+		handler.RegisterCompatRoutes(api)
+
+		// Phase 5: 风控增强（会话 / 操作审计 / 请求异常 / 确定性风险评分）
+		handler.RegisterSessionRiskRoutes(api)
+		handler.RegisterAuditRiskRoutes(api)
+		handler.RegisterRequestAnomalyRoutes(api)
+		handler.RegisterRiskScoreRoutes(api)
+		handler.RegisterRiskWorkflowRoutes(api)
 	}
 
 	// Public embed routes (no auth)
@@ -129,6 +143,10 @@ func main() {
 
 	stopAbuseBroadcast := make(chan struct{})
 	go backgroundSyncAbuseBroadcast(stopAbuseBroadcast)
+
+	// 风险工单定时扫描（间隔由 /api/risk/workflow/config 控制）
+	stopRiskWorkflow := make(chan struct{})
+	go service.StartRiskWorkflowScheduler(stopRiskWorkflow)
 
 	// ========== 8. Start server with graceful shutdown ==========
 	srv := &http.Server{
@@ -157,6 +175,7 @@ func main() {
 	// Stop background tasks
 	close(stopIPEnforce)
 	close(stopAbuseBroadcast)
+	close(stopRiskWorkflow)
 
 	// Give the server 10 seconds to finish processing requests
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

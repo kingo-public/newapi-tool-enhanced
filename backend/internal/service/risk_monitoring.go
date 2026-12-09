@@ -419,9 +419,12 @@ func (s *RiskMonitoringService) GetUserAnalysis(userID int64, windowSeconds int6
 		topModels = []map[string]interface{}{}
 	}
 
-	// ClickHouse logs omit channel_name, so enrich those rows from the main DB.
+	// new-api v1.0.0 起 Log.ChannelName 是只读虚拟字段（gorm:"->"），
+	// 新库没有 logs.channel_name 列；ClickHouse 的固定 DDL 同样没有。
+	// 两种情况都退回空串，再由主库 channels 表回填名称。
+	hasChannelName := logHasChannelName(s.logDB)
 	channelNameExpr := "COALESCE(MAX(channel_name), '')"
-	if s.logDB.IsCH {
+	if !hasChannelName {
 		channelNameExpr = "''"
 	}
 	channelsQuery := s.logDB.RebindQuery(fmt.Sprintf(`
@@ -438,7 +441,7 @@ func (s *RiskMonitoringService) GetUserAnalysis(userID int64, windowSeconds int6
 	if topChannels == nil {
 		topChannels = []map[string]interface{}{}
 	}
-	if s.logDB.IsCH {
+	if !hasChannelName {
 		s.enrichChannelNames(topChannels)
 	}
 
@@ -487,8 +490,10 @@ func (s *RiskMonitoringService) GetUserAnalysis(userID int64, windowSeconds int6
 	// ClickHouse compatibility ids are commonly zero, so use the real sort key.
 	recentChannelNameExpr := "COALESCE(channel_name, '')"
 	recentOrder := "id DESC"
-	if s.logDB.IsCH {
+	if !hasChannelName {
 		recentChannelNameExpr = "''"
+	}
+	if s.logDB.IsCH {
 		recentOrder = "created_at DESC, request_id DESC"
 	}
 	recentLogsQuery := s.logDB.RebindQuery(fmt.Sprintf(`
@@ -511,7 +516,7 @@ func (s *RiskMonitoringService) GetUserAnalysis(userID int64, windowSeconds int6
 	if recentLogs == nil {
 		recentLogs = []map[string]interface{}{}
 	}
-	if s.logDB.IsCH {
+	if !hasChannelName {
 		s.enrichChannelNames(recentLogs)
 	}
 

@@ -151,7 +151,7 @@ docker run -d --name newapi-tools \
 |---|---|
 | `latest` | `main` 分支每次构建 |
 | `v0.2.0`、`v0.2` | 推送 `v*` tag |
-| `sha-3f25182` | 每次提交（可精确回滚） |
+| `c0d2b37` | 每次提交的短哈希（可精确回滚） |
 
 `data/` 目录用于保存工具自有数据（GeoIP 库、风控工单 SQLite），建议挂载持久化。
 

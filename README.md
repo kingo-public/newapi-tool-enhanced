@@ -102,12 +102,12 @@
 
 ### 方式一：一键脚本（推荐）
 
-> 把 `YOUR_GH_USER` 换成你自己的 GitHub 账号；脚本内的镜像地址仍指向上游，二开版请改用源码构建（见「本地开发」）。
+> 把 `kingo-public` 换成你自己的 GitHub 账号；脚本内的镜像地址仍指向上游，二开版请改用源码构建（见「本地开发」）。
 
 如果 NewAPI 已部署在 Linux 服务器上，可以使用一键脚本自动检测环境并部署：
 
 ```bash
-bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/install.sh)
+bash <(curl -sSL https://raw.githubusercontent.com/kingo-public/newapi-tool-enhanced/main/install.sh)
 ```
 
 脚本会自动定位 NewAPI 安装目录、读取数据库配置、生成必要密钥、设置管理员密码、配置 Docker 网络并启动服务。部署完成后访问：
@@ -123,7 +123,7 @@ http://your-server-ip:1145
 适用于熟悉 Docker 的用户或非标准环境：
 
 ```bash
-git clone https://github.com/YOUR_GH_USER/newapi-tool-enhanced.git
+git clone https://github.com/kingo-public/newapi-tool-enhanced.git
 cd new_api_tools
 cp .env.example .env
 vim .env
@@ -138,13 +138,13 @@ docker-compose up -d
 
 ```bash
 # 一键脚本已涵盖日志库；重新运行即可让已部署实例补上日志库连接
-bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/install.sh)
+bash <(curl -sSL https://raw.githubusercontent.com/kingo-public/newapi-tool-enhanced/main/install.sh)
 ```
 
 > 单独修复 / 不想整体重部署时，也可只跑日志库脚本：
 > ```bash
-> bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/setup-log-db.sh)         # 检测并配置
-> bash <(curl -sSL https://raw.githubusercontent.com/YOUR_GH_USER/newapi-tool-enhanced/main/setup-log-db.sh) --print # 仅预览，不改动
+> bash <(curl -sSL https://raw.githubusercontent.com/kingo-public/newapi-tool-enhanced/main/setup-log-db.sh)         # 检测并配置
+> bash <(curl -sSL https://raw.githubusercontent.com/kingo-public/newapi-tool-enhanced/main/setup-log-db.sh) --print # 仅预览，不改动
 > ```
 > 即使日志库一时连不上，后端也只会**降级为读主库**（日志暂时为空），不会崩溃。
 
